@@ -2,6 +2,7 @@
 const std = @import("std");
 const dot = @import("dot_parser");
 pub const markup = @import("markup_parser");
+const Sentence = @import("../text/sentence.zig").Sentence;
 const Profile = markup.Profile(.{ .policy = policy });
 const policy = blk: {
     var p = markup.presets.untrusted;
@@ -357,9 +358,9 @@ test "HTML checking is cancellable and allocation failures release entries" {
 pub fn message(gpa: std.mem.Allocator, source: []const u8, item: Located) ![]u8 {
     const d = item.diagnostic;
     if (d.code == .mismatched_tag) if (d.related) |related| {
-        return std.fmt.allocPrint(gpa, "HTML label: closing tag '</{s}>' does not match '<{s}>'.\n{s}", .{ shortName(source, item.origin, d.span), shortName(source, item.origin, related), d.code.info().hint });
+        return std.fmt.allocPrint(gpa, "HTML label: closing tag '</{s}>' does not match '<{s}>'.\n{f}", .{ shortName(source, item.origin, d.span), shortName(source, item.origin, related), Sentence{ .text = d.code.info().hint } });
     };
-    return std.fmt.allocPrint(gpa, "HTML label: {s}\n{s}", .{ d.code.info().summary, d.code.info().hint });
+    return std.fmt.allocPrint(gpa, "HTML label: {s}\n{f}", .{ d.code.info().summary, Sentence{ .text = d.code.info().hint } });
 }
 fn shortName(source: []const u8, origin: u32, span: dot.Span) []const u8 {
     const start = @as(usize, origin) + span.start;

@@ -28,6 +28,7 @@ test {
     _ = @import("features/outline.zig");
     _ = @import("features/code_actions.zig");
     _ = @import("text/types.zig");
+    _ = @import("text/sentence.zig");
     _ = @import("text/positions.zig");
     _ = @import("text/coordinates.zig");
     _ = @import("tests/parser_sessions.zig");

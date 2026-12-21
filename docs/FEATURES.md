@@ -96,7 +96,7 @@ Try it with [html-labels.dot](../examples/html-labels.dot). The label
 
 ```text
 HTML label: closing tag '</TABLE>' does not match '<TR>'.
-close the most recently opened element using its opening name
+Close the most recently opened element using its opening name.
 ```
 
 How it works:

@@ -60,7 +60,7 @@ an architecture boundary.
 | References | `src/features/references.zig` | Collect spans, intern logical node identities and store compact occurrences |
 | Outline | `src/features/outline.zig` | Capture recovery-safe declarations and store hierarchy and ranges |
 | Quick fixes | `src/features/code_actions.zig` | Store parser-provided edits and build versioned repair offers |
-| Shared text | `src/text/types.zig`, `src/text/positions.zig`, `src/text/coordinates.zig` | Shared types, source-backed conversion and source-independent compact coordinates |
+| Shared text | `src/text/types.zig`, `src/text/positions.zig`, `src/text/coordinates.zig`, `src/text/sentence.zig` | Shared types, source-backed conversion, source-independent compact coordinates and parser hint sentences |
 | Dependency | `vendor/dot-parser`, `vendor/upstream.json` | Unmodified pinned parser source, licenses and exact upstream hashes |
 
 This table and the layout below describe existing files. Keep module boundaries
@@ -242,6 +242,7 @@ src/
     types.zig                    # Encoding, positions and ranges
     positions.zig                # Existing source-backed line conversion
     coordinates.zig              # Source-independent compact coordinate lookup
+    sentence.zig                 # Parser hints printed as sentences
   tests.zig                      # Explicit unit-test import root
   tests/
     parser_sessions.zig          # Existing parser_session_tests.zig
@@ -276,7 +277,7 @@ the move. Update `build.zig` and local imports in the same step as each move.
 | `analysis/dot.zig`, policy and validation | Run parser events, apply policy and collect bounded findings | Retain a full tree or duplicate parser grammar |
 | `analysis/diagnostic_text.zig` | Convert typed parser findings into wording | Reparse source or encode full LSP replies |
 | `features/*.zig` | Own each feature's collectors, compact data, limits and query operations | Import runtime/protocol, start threads or write responses directly |
-| `text/*.zig` | Own shared coordinate formats and conversions | Import feature, runtime, protocol or application modules |
+| `text/*.zig` | Own shared coordinate formats, conversions and hint sentence formatting | Import feature, runtime, protocol or application modules |
 | `tests.zig`, `tests/parser_sessions.zig` | Import server modules for unit tests and check parser integration contracts | Add test-only imports or profiling to production startup |
 
 `runtime/snapshot.zig` is a lifetime boundary, not a second copy of each index.

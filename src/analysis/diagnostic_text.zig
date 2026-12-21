@@ -1,6 +1,7 @@
 //! Editor wording from typed parser diagnostics. No parsing or heap allocation.
 const std = @import("std");
 const dot = @import("dot_parser");
+const Sentence = @import("../text/sentence.zig").Sentence;
 const diag = dot.diagnostic;
 /// Source-independent collected findings. The job owns slices through its wording
 /// arena; protocol borrows these records only while that job remains alive.
@@ -108,7 +109,7 @@ pub fn format(buffer: []u8, d: dot.Diagnostic) ![]const u8 {
                 .document_epilogue => "Remove the extra token after the graph's closing brace.",
                 else => d.code.info().hint,
             };
-            if (help.len > 0) try out.print("\n{s}", .{help});
+            if (help.len > 0) try out.print("\n{f}", .{Sentence{ .text = help }});
         },
         .reserved_keyword => |v| {
             if (v.context == .attribute_list) {
@@ -127,11 +128,11 @@ pub fn format(buffer: []u8, d: dot.Diagnostic) ![]const u8 {
         }),
         .repeated_attribute => try out.writeAll("This attribute is set more than once in this statement.\nThe later value overrides the earlier value. Check whether this is intentional."),
         .invalid_encoding => try out.writeAll("Invalid UTF-8 sequence in the document.\nSave the document with valid UTF-8 text."),
-        .invalid_byte => |v| try out.print("Invalid byte 0x{X:0>2} in DOT syntax.\n{s}", .{ v, d.code.info().hint }),
+        .invalid_byte => |v| try out.print("Invalid byte 0x{X:0>2} in DOT syntax.\n{f}", .{ v, Sentence{ .text = d.code.info().hint } }),
         .capacity => |v| try out.print("Analysis reached the {s} limit ({d}).\nFurther errors may remain. Reduce nesting or document complexity.", .{ v.resource.name(), v.limit }),
         else => {
             try out.writeAll(d.code.info().summary);
-            if (d.code.info().hint.len > 0) try out.print("\n{s}", .{d.code.info().hint});
+            if (d.code.info().hint.len > 0) try out.print("\n{f}", .{Sentence{ .text = d.code.info().hint }});
         },
     }
     return out.buffered();
