@@ -51,6 +51,10 @@ pub const PortAttributeKey = @import("ir/ports.zig").Key;
 pub const PortReference = @import("ir/attributes.zig").PortReference;
 pub const Compass = @import("ir/port_views.zig").Compass;
 pub const ValueKind = @import("ir/values.zig").Kind;
+pub const ReadError = @import("ir/read.zig").ReadError;
+pub const ReadProblem = @import("ir/read.zig").ReadProblem;
+pub const graphviz = @import("ir/graphviz.zig");
+const graphviz_session = @import("ir/graphviz_session.zig");
 pub const OperandKind = @import("ir/values.zig").OperandKind;
 pub const EncodedFragment = @import("ir/values.zig").EncodedFragment;
 pub const parse = @import("ir/parse.zig").parse;
@@ -91,6 +95,15 @@ pub fn Lowering(comptime config: Config) type {
         /// Parse/check once, lower with this profile, then release Document pools.
         pub const parse = Source.parse;
         pub const parsePartial = Source.parsePartial;
+        /// Use a specific DOT profile, including its bound processors, on the
+        /// Document route. Only explicitly retained child results survive.
+        pub fn From(comptime Dot: type) type {
+            return @import("ir/parse.zig").From(@This(), config, Dot);
+        }
+        /// Opt-in, checked source construction without retained Document pools.
+        pub fn FromEvents(comptime Dot: type) type {
+            return @import("ir/event_lowering.zig").Bound(@This(), config, Dot);
+        }
         const Fixed = @import("ir/fixed_lowering.zig").API(config);
         fn fixedStorage() type {
             return fixed_storage.For(rep);
@@ -184,6 +197,36 @@ pub fn Lowering(comptime config: Config) type {
             const G = @TypeOf(graph.*);
             if (G != Graph and G != PartialGraph) @compileError("edgeSessionIn requires this profile's complete or partial IR type");
             return (if (G == PartialGraph) FixedPartialEdgeSession else FixedEdgeSession).initIn(graph, memory, options);
+        }
+        /// Complete and partial lookups both supply a single borrowed value.
+        pub fn ReadSession(comptime T: type) type {
+            return @import("ir/read.zig").Session(T, config);
+        }
+        pub fn readSession(value: anytype, comptime T: type, options: ReadSession(T).Options) !ReadSession(T) {
+            return ReadSession(T).init(value, options);
+        }
+        /// The explicit reader and its destination's default share a session type.
+        pub fn ReadAsSession(comptime R: type) type {
+            return @import("ir/read.zig").SessionAs(R, config);
+        }
+        pub fn readAsSession(value: anytype, comptime R: type, options: ReadAsSession(R).Options) !ReadAsSession(R) {
+            return ReadAsSession(R).init(value, options);
+        }
+        pub fn GraphvizReadSession(comptime key: graphviz.Attribute) type {
+            return graphviz_session.Bound(Graph, key, config, true);
+        }
+        pub fn PartialGraphvizReadSession(comptime key: graphviz.Attribute) type {
+            return graphviz_session.Bound(PartialGraph, key, config, true);
+        }
+        fn GraphvizOperation(comptime View: type, comptime key: graphviz.Attribute) type {
+            const G = graphviz_session.GraphOf(View);
+            if (G == Graph) return GraphvizReadSession(key);
+            if (G == PartialGraph) return PartialGraphvizReadSession(key);
+            @compileError("graphvizReadSession requires a compatible IR component view");
+        }
+        /// Resolve a single effective attribute and read it under one budget.
+        pub fn graphvizReadSession(view: anytype, comptime key: graphviz.Attribute, options: execution.OptionsFor(config)) !GraphvizOperation(@TypeOf(view), key) {
+            return GraphvizOperation(@TypeOf(view), key).init(view, options);
         }
         fn AttributeOperation(comptime View: type, comptime all: bool) type {
             if (AttributeSession.accepts(View)) return if (all) AttributesSession else AttributeSession;

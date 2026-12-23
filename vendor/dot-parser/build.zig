@@ -68,7 +68,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("tests/ir.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &.{ .{ .name = "dot_parser", .module = mod }, .{ .name = "markup_parser", .module = markup } },
+        .imports = &.{ .{ .name = "dot_parser", .module = mod }, .{ .name = "markup_parser", .module = markup }, .{ .name = "string_processor", .module = strings } },
     }) });
     const test_ir = b.step("test-ir", "Test IR semantics, value views and examples");
     const run_ir_tests = b.addRunArtifact(ir_tests);
@@ -86,6 +86,10 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run unit and public integration tests");
     test_step.dependOn(&run_ir_tests.step);
     for ([_]struct { name: []const u8, message: []const u8 }{
+        .{ .name = "ir_port_provider", .message = "label port lookup requires a PortProvider (set .ports = true on the markup profile)" },
+        .{ .name = "ir_port_retention", .message = "label port lookup requires .retention.markup" },
+        .{ .name = "ir_from_partial_retention", .message = "parsePartial requires DOT .retention.partial = true on the bound profile" },
+        .{ .name = "ir_event_observer_required", .message = "missing struct field: observer" },
         .{ .name = "ir_topology_attribute", .message = "IR attributes are disabled; enable .capabilities.attributes for attribute access and effective ports" },
         .{ .name = "ir_topology_ports", .message = "IR attributes are disabled; enable .capabilities.attributes for attribute access and effective ports" },
         .{ .name = "ir_topology_attribute_session", .message = "IR attributes are disabled; enable .capabilities.attributes for attribute access and effective ports" },
@@ -106,6 +110,8 @@ pub fn build(b: *std.Build) void {
         .{ .name = "ir_session_unknown", .message = "unknown IR materialization option: attributtes" },
         .{ .name = "ir_session_runtime", .message = "unable to resolve comptime value" },
         .{ .name = "ir_session_limit", .message = "unknown IR materialization option field: max_pair" },
+        .{ .name = "ir_event_metering", .message = "composed advance requires metering in both DOT and IR profiles; use run()" },
+        .{ .name = "ir_event_lowering_metering", .message = "composed advance requires metering in both DOT and IR profiles; use run()" },
         .{ .name = "ir_lowering_metering", .message = "metering is disabled; use run()" },
         .{ .name = "ir_lowering_interval", .message = "IR cancellation_interval must be positive" },
         .{ .name = "ir_lowering_runtime", .message = "runtime policy is disabled; the baseline is verified at compile time" },
@@ -130,6 +136,28 @@ pub fn build(b: *std.Build) void {
         .{ .name = "ir_attribute_runtime", .message = "unknown IR attribute session option: policy" },
         .{ .name = "ir_attribute_limit", .message = "unknown IR option field: max_wrok" },
         .{ .name = "ir_attribute_view", .message = "attribute sessions require a compatible IR component view" },
+        .{ .name = "ir_read_type", .message = "typed IR floating-point reads require f32 or f64" },
+        .{ .name = "ir_reader_missing", .message = "typed IR struct reads require pub const Reader = ... or an explicit readAs reader" },
+        .{ .name = "ir_graphviz_target", .message = "Graphviz attribute 'arrowsize' is unsupported on this IR target" },
+        .{ .name = "ir_graphviz_scope", .message = "Graphviz attribute 'penwidth' is unsupported on this IR target" },
+        .{ .name = "ir_graphviz_key", .message = "has no member named 'shape'" },
+        .{ .name = "ir_graphviz_enum_target", .message = "Graphviz attribute 'rankdir' is unsupported on this IR target" },
+        .{ .name = "ir_graphviz_value", .message = "Graphviz reads require an IR node, scope or edge view with attributes" },
+        .{ .name = "ir_graphviz_profile", .message = "graphvizReadSession requires a compatible IR component view" },
+        .{ .name = "ir_graphviz_topology", .message = "IR attributes are disabled; enable .capabilities.attributes for attribute access and effective ports" },
+        .{ .name = "ir_reader_mismatch", .message = "typed IR reader Value must match the destination struct" },
+        .{ .name = "ir_reader_defaults", .message = "IR reader fields must have defaults" },
+        .{ .name = "ir_reader_anyerror", .message = "IR reader Error must be a finite error set" },
+        .{ .name = "ir_reader_reserved", .message = "reserved IR reader error: Cancelled" },
+        .{ .name = "ir_reader_feed", .message = "IR reader requires pub fn feed(*R, dot.logical.Scalar) Error!void" },
+        .{ .name = "ir_reader_finish", .message = "IR reader requires pub fn finish(*R) Error!?Value" },
+        .{ .name = "ir_reader_bound", .message = "IR reader max_finish_steps must be a positive u32" },
+        .{ .name = "ir_reader_topology", .message = "IR attributes are disabled; enable .capabilities.attributes for attribute access and effective ports" },
+        .{ .name = "ir_read_width", .message = "typed IR integer reads require 1 to 128 bits" },
+        .{ .name = "ir_read_enum", .message = "typed IR reads require a nonempty exhaustive enum" },
+        .{ .name = "ir_read_view", .message = "readSession requires a compatible IR value view" },
+        .{ .name = "ir_read_metering", .message = "metering is disabled; use run()" },
+        .{ .name = "ir_read_topology", .message = "IR attributes are disabled; enable .capabilities.attributes for attribute access and effective ports" },
         .{ .name = "ir_fixed_edge_metering", .message = "metering is disabled; use run()" },
         .{ .name = "ir_fixed_attributes_metering", .message = "metering is disabled; use run()" },
         .{ .name = "ir_fixed_edge_runtime", .message = "unknown IR edge session option: policy" },
@@ -149,6 +177,7 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
             .imports = &.{.{ .name = "dot_parser", .module = mod }},
         }) });
+        if (std.mem.startsWith(u8, fixture.name, "ir_port_")) rejected.root_module.addImport("markup_parser", markup);
         rejected.expect_errors = .{ .contains = fixture.message };
         test_ir.dependOn(&rejected.step);
         test_step.dependOn(&rejected.step);
@@ -489,6 +518,11 @@ pub fn build(b: *std.Build) void {
         "build_graph",
         "graph_attributes",
         "graph_values",
+        "custom_reader",
+        "graphviz_numeric",
+        "graphviz_enums",
+        "graph_markup",
+        "graph_label_ports",
         "materialized_attributes",
         "graph_adjacency",
         "partial_graph",
@@ -504,6 +538,11 @@ pub fn build(b: *std.Build) void {
         .{ .name = "build_graph", .stderr = @embedFile("tests/fixtures/build_graph.txt") },
         .{ .name = "graph_attributes", .stderr = @embedFile("tests/fixtures/graph_attributes.txt") },
         .{ .name = "graph_values", .stderr = @embedFile("tests/fixtures/graph_values.txt") },
+        .{ .name = "custom_reader", .stderr = "a: 75%\nb: 50%\n" },
+        .{ .name = "graphviz_numeric", .stderr = "a 1.5\nb 0.5\nc BelowMinimum\nd InvalidValue\n" },
+        .{ .name = "graphviz_enums", .stderr = "rankdir=LR\na -> b dir=both\nb -> c dir=none\n" },
+        .{ .name = "graph_label_ports", .stderr = "<TD PORT=\"Output\">Send</TD>\n" },
+        .{ .name = "graph_markup", .stderr = "a: <i>shared</i>\nb: <i>shared</i>\n" },
         .{ .name = "materialized_attributes", .stderr = @embedFile("tests/fixtures/materialized_attributes.txt") },
         .{ .name = "graph_adjacency", .stderr = @embedFile("tests/fixtures/graph_adjacency.txt") },
         .{ .name = "partial_graph", .stderr = @embedFile("tests/fixtures/partial_graph.txt") },
@@ -527,6 +566,8 @@ pub fn build(b: *std.Build) void {
                 },
             }),
         });
+        if (std.mem.eql(u8, name, "graph_markup") or std.mem.eql(u8, name, "graph_label_ports"))
+            example.root_module.addImport("markup_parser", markup);
         // Installed under the examples step only, so a freestanding
         // `zig build` never tries to link host executables.
         examples_step.dependOn(&b.addInstallArtifact(example, .{}).step);
@@ -708,6 +749,57 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "dot_parser", .module = mod }},
     }) });
     const run_ir_bench = b.addRunArtifact(ir_bench);
+    const ir_pipeline = b.addExecutable(.{ .name = "ir_pipeline", .root_module = b.createModule(.{
+        .root_source_file = b.path("bench/ir_pipeline.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "dot_parser", .module = mod }},
+    }) });
+    const run_ir_pipeline = b.addRunArtifact(ir_pipeline);
+    run_ir_pipeline.addPassthruArgs();
+    run_ir_pipeline.has_side_effects = true;
+    b.step("bench-ir-pipeline", "Measure parse/check/lower time and whole-route peak memory by phase (CSV)").dependOn(&run_ir_pipeline.step);
+    check_benches.dependOn(&ir_pipeline.step);
+    const ir_events = b.addExecutable(.{ .name = "ir_event_comparison", .root_module = b.createModule(.{
+        .root_source_file = b.path("bench/ir_event_comparison.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "dot_parser", .module = mod }},
+    }) });
+    const run_ir_events = b.addRunArtifact(ir_events);
+    run_ir_events.addPassthruArgs();
+    run_ir_events.has_side_effects = true;
+    b.step("bench-ir-events", "Compare Document and event IR time, live peaks and Arena capacity (CSV)").dependOn(&run_ir_events.step);
+    check_benches.dependOn(&ir_events.step);
+    const ir_fixed_events = b.addExecutable(.{ .name = "ir_fixed_events", .root_module = b.createModule(.{
+        .root_source_file = b.path("bench/ir_fixed_events.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "dot_parser", .module = mod }},
+    }) });
+    const run_ir_fixed_events = b.addRunArtifact(ir_fixed_events);
+    run_ir_fixed_events.addPassthruArgs();
+    run_ir_fixed_events.has_side_effects = true;
+    b.step("bench-ir-fixed-events", "Compare fixed Document and event IR routes with explicit sizing (CSV)").dependOn(&run_ir_fixed_events.step);
+    check_benches.dependOn(&ir_fixed_events.step);
+    const ir_event_sessions = b.addExecutable(.{ .name = "ir_event_sessions", .root_module = b.createModule(.{
+        .root_source_file = b.path("bench/ir_event_sessions.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "dot_parser", .module = mod }},
+    }) });
+    const run_ir_event_sessions = b.addRunArtifact(ir_event_sessions);
+    run_ir_event_sessions.has_side_effects = true;
+    b.step("bench-ir-event-sessions", "Compare event one-shot and shared-budget sessions (CSV)").dependOn(&run_ir_event_sessions.step);
+    check_benches.dependOn(&ir_event_sessions.step);
+    const phase_memory_tests = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("bench/phase_memory.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    const test_phase_memory = b.addRunArtifact(phase_memory_tests);
+    b.step("test-phase-memory", "Check benchmark phase accounting and Arena ownership").dependOn(&test_phase_memory.step);
+    test_step.dependOn(&test_phase_memory.step);
     const ir_attributes_bench = b.addExecutable(.{ .name = "ir_attributes_bench", .root_module = b.createModule(.{
         .root_source_file = b.path("bench/ir_attributes.zig"),
         .target = target,
@@ -717,6 +809,47 @@ pub fn build(b: *std.Build) void {
     const run_ir_attributes_bench = b.addRunArtifact(ir_attributes_bench);
     // Do not run timed workloads concurrently, even with `-j`.
     run_ir_attributes_bench.step.dependOn(&run_ir_bench.step);
+    const label_ports = b.addExecutable(.{ .name = "ir_label_ports", .root_module = b.createModule(.{
+        .root_source_file = b.path("bench/ir_label_ports.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{ .{ .name = "dot_parser", .module = mod }, .{ .name = "markup_parser", .module = markup } },
+    }) });
+    b.step("bench-ir-label-ports", "Measure retained label costs and bounded port resolution").dependOn(&b.addRunArtifact(label_ports).step);
+    check_benches.dependOn(&label_ports.step);
+    const enum_matcher = b.createModule(.{ .root_source_file = b.path("src/ir/read_enum.zig"), .target = target, .optimize = optimize });
+    const ir_enum = b.addExecutable(.{ .name = "ir_enum", .root_module = b.createModule(.{
+        .root_source_file = b.path("bench/ir_enum.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "ir_enum", .module = enum_matcher }},
+    }) });
+    b.step("bench-ir-enum", "Compare direct and sorted incremental enum matching (CSV)").dependOn(&b.addRunArtifact(ir_enum).step);
+    check_benches.dependOn(&ir_enum.step);
+    const ir_reads = b.addExecutable(.{ .name = "ir_reads", .root_module = b.createModule(.{
+        .root_source_file = b.path("bench/ir_reads.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "dot_parser", .module = mod }},
+    }) });
+    b.step("bench-ir-reads", "Compare typed value reads, sessions and owned conversion (CSV)").dependOn(&b.addRunArtifact(ir_reads).step);
+    check_benches.dependOn(&ir_reads.step);
+    const ir_custom_reads = b.addExecutable(.{ .name = "ir_custom_reads", .root_module = b.createModule(.{
+        .root_source_file = b.path("bench/ir_custom_reads.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "dot_parser", .module = mod }},
+    }) });
+    b.step("bench-ir-custom-reads", "Compare custom value reads, sessions and a logical scalar loop (CSV)").dependOn(&b.addRunArtifact(ir_custom_reads).step);
+    check_benches.dependOn(&ir_custom_reads.step);
+    const ir_graphviz = b.addExecutable(.{ .name = "ir_graphviz", .root_module = b.createModule(.{
+        .root_source_file = b.path("bench/ir_graphviz.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "dot_parser", .module = mod }},
+    }) });
+    b.step("bench-ir-graphviz", "Compare numeric and enum Graphviz reads with manual resolution and conversion (CSV)").dependOn(&b.addRunArtifact(ir_graphviz).step);
+    check_benches.dependOn(&ir_graphviz.step);
     const ir_values_bench = b.addExecutable(.{ .name = "ir_values_bench", .root_module = b.createModule(.{
         .root_source_file = b.path("bench/ir_values.zig"),
         .target = target,

@@ -1,0 +1,185 @@
+{
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "build": "Zig 0.17.0 safe; page allocator; buffered JSON; unmodified parser 01b0a8e versus b134dda (v0.6.0); no optional IR",
+  "method": "Three fresh processes per size/layout/build, alternating order. Pre-encoded open/broken/repair. Readiness includes the completion reply after diagnostics. Settled RSS waits for all background work. Actual peak RSS uses wait4; editor and harness memory excluded. No concurrent builds/tests/UI actions during measurement. Check each run for feature support; unsupported-method error timing is not a hover baseline.",
+  "builds": {
+    "before": {
+      "binary": "/private/tmp/claude-501/s/271611098129/scratchpad/before/bin/dot-ls",
+      "sha256": "bc730ab441c91fdd307cef6c38ad88510cd8ee7598df410e65dc99c46d2461e4"
+    },
+    "after": {
+      "binary": "/private/tmp/claude-501/s/271611098129/scratchpad/after/bin/dot-ls",
+      "sha256": "daf7aa61155a1e21394b6022d3b7526555b96e2d4aba3a3dda2e6f08dafe103f"
+    }
+  },
+  "rows": [
+    {
+      "mb": 5,
+      "kind": "plain",
+      "before": {
+        "open_diagnostics_ms": 48.51504199905321,
+        "edit_diagnostics_ms": 46.57012500683777,
+        "broken_diagnostics_ms": 47.157624969258904,
+        "repair_diagnostics_ms": 46.08591698342934,
+        "open_completion_ready_ms": 70.32837503356859,
+        "settled_rss_bytes": 7520256,
+        "peak_rss_bytes": 17989632,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 7.053332985378802,
+        "hover_ms": 0.06504100747406483
+      },
+      "after": {
+        "open_diagnostics_ms": 38.862916990183294,
+        "edit_diagnostics_ms": 42.63247951166704,
+        "broken_diagnostics_ms": 42.710417008493096,
+        "repair_diagnostics_ms": 42.55454201484099,
+        "open_completion_ready_ms": 61.45554198883474,
+        "settled_rss_bytes": 7520256,
+        "peak_rss_bytes": 17989632,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 6.569707999005914,
+        "hover_ms": 0.06904196925461292
+      }
+    },
+    {
+      "mb": 5,
+      "kind": "html",
+      "before": {
+        "open_diagnostics_ms": 39.586625003721565,
+        "edit_diagnostics_ms": 44.06522901263088,
+        "broken_diagnostics_ms": 44.24170800484717,
+        "repair_diagnostics_ms": 43.88875002041459,
+        "open_completion_ready_ms": 63.42312501510605,
+        "settled_rss_bytes": 7372800,
+        "peak_rss_bytes": 18137088,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 8.121541002765298,
+        "hover_ms": 0.06695801857858896
+      },
+      "after": {
+        "open_diagnostics_ms": 42.54658299032599,
+        "edit_diagnostics_ms": 45.21470799227245,
+        "broken_diagnostics_ms": 48.10408299090341,
+        "repair_diagnostics_ms": 44.08725001849234,
+        "open_completion_ready_ms": 66.4499580161646,
+        "settled_rss_bytes": 7372800,
+        "peak_rss_bytes": 18137088,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 7.2948329616338015,
+        "hover_ms": 0.06470800144597888
+      }
+    },
+    {
+      "mb": 20,
+      "kind": "plain",
+      "before": {
+        "open_diagnostics_ms": 126.63783301832154,
+        "edit_diagnostics_ms": 129.30856249295175,
+        "broken_diagnostics_ms": 134.70883399713784,
+        "repair_diagnostics_ms": 117.1649579773657,
+        "open_completion_ready_ms": 195.84095804020762,
+        "settled_rss_bytes": 21889024,
+        "peak_rss_bytes": 63946752,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 7.375707966275513,
+        "hover_ms": 0.08295802399516106
+      },
+      "after": {
+        "open_diagnostics_ms": 125.5459999665618,
+        "edit_diagnostics_ms": 126.38060451718047,
+        "broken_diagnostics_ms": 132.95591599307954,
+        "repair_diagnostics_ms": 123.47824999596924,
+        "open_completion_ready_ms": 194.9922499479726,
+        "settled_rss_bytes": 21889024,
+        "peak_rss_bytes": 63946752,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 7.408667006529868,
+        "hover_ms": 0.06795796798542142
+      }
+    },
+    {
+      "mb": 20,
+      "kind": "html",
+      "before": {
+        "open_diagnostics_ms": 93.25020801043138,
+        "edit_diagnostics_ms": 101.38083298807032,
+        "broken_diagnostics_ms": 108.37941599311307,
+        "repair_diagnostics_ms": 93.01262500230223,
+        "open_completion_ready_ms": 169.78445899439976,
+        "settled_rss_bytes": 20873216,
+        "peak_rss_bytes": 64126976,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 4.367917019408196,
+        "hover_ms": 0.07208395982161164
+      },
+      "after": {
+        "open_diagnostics_ms": 88.97362503921613,
+        "edit_diagnostics_ms": 104.48154149344191,
+        "broken_diagnostics_ms": 104.7447919845581,
+        "repair_diagnostics_ms": 91.28091699676588,
+        "open_completion_ready_ms": 164.5920830196701,
+        "settled_rss_bytes": 20873216,
+        "peak_rss_bytes": 64094208,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 4.412790993228555,
+        "hover_ms": 0.07737503619864583
+      }
+    },
+    {
+      "mb": 40,
+      "kind": "plain",
+      "before": {
+        "open_diagnostics_ms": 224.72866700263694,
+        "edit_diagnostics_ms": 222.78691647807136,
+        "broken_diagnostics_ms": 235.77287496300414,
+        "repair_diagnostics_ms": 209.2257080366835,
+        "open_completion_ready_ms": 365.4309579869732,
+        "settled_rss_bytes": 41009152,
+        "peak_rss_bytes": 125140992,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 4.247999982908368,
+        "hover_ms": 0.07349997758865356
+      },
+      "after": {
+        "open_diagnostics_ms": 213.18533300654963,
+        "edit_diagnostics_ms": 224.81058348785155,
+        "broken_diagnostics_ms": 242.52141697797924,
+        "repair_diagnostics_ms": 214.55604099901393,
+        "open_completion_ready_ms": 351.1244169785641,
+        "settled_rss_bytes": 41009152,
+        "peak_rss_bytes": 125157376,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 6.701249978505075,
+        "hover_ms": 0.0695830094628036
+      }
+    },
+    {
+      "mb": 40,
+      "kind": "html",
+      "before": {
+        "open_diagnostics_ms": 194.17408300796524,
+        "edit_diagnostics_ms": 209.0706669841893,
+        "broken_diagnostics_ms": 218.95041601965204,
+        "repair_diagnostics_ms": 198.02737497957423,
+        "open_completion_ready_ms": 352.47741697821766,
+        "settled_rss_bytes": 38895616,
+        "peak_rss_bytes": 125337600,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 5.876125011127442,
+        "hover_ms": 0.07895799353718758
+      },
+      "after": {
+        "open_diagnostics_ms": 192.03533401014283,
+        "edit_diagnostics_ms": 205.01708349911496,
+        "broken_diagnostics_ms": 209.72570800222456,
+        "repair_diagnostics_ms": 190.07533398689702,
+        "open_completion_ready_ms": 340.0769999716431,
+        "settled_rss_bytes": 38895616,
+        "peak_rss_bytes": 125337600,
+        "idle_rss_bytes": 2260992,
+        "startup_ms": 5.2038750145584345,
+        "hover_ms": 0.07737503619864583
+      }
+    }
+  ]
+}

@@ -1,10 +1,58 @@
 # Performance baseline
 
-## Latest-parser trial: `38442d2` (2026-11-01)
+## Parser update to 0.6.0, `b134dda` (2026-12-22)
+
+The source dependency moves from `01b0a8e` to the dot-parser release tag `v0.6.0`.
+There are no local parser patches. The only dot-ls source change is the version
+text. The optional graph layer and the `string_processor` module stay unused.
+
+Both builds use Zig 0.17.0 `safe`, page allocation, buffered JSON and 4,096 parser
+credits. Three alternating fresh-process trials cover open, a broken edit and a
+repair. No builds or tests ran during the measurements. Normal desktop apps were
+open. RSS is server-only. The values are medians. Sizes and memory use decimal MB.
+
+| Size | Layout | Open diagnostics before → after | Broken edit before → after | Repair before → after | Settled RSS before → after |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 5 MB | plain | 48.5 → 38.9 ms | 47.2 → 42.7 ms | 46.1 → 42.6 ms | 7.52 → 7.52 MB |
+| 5 MB | HTML-heavy | 39.6 → 42.5 ms | 44.2 → 48.1 ms | 43.9 → 44.1 ms | 7.37 → 7.37 MB |
+| 20 MB | plain | 126.6 → 125.5 ms | 134.7 → 133.0 ms | 117.2 → 123.5 ms | 21.89 → 21.89 MB |
+| 20 MB | HTML-heavy | 93.3 → 89.0 ms | 108.4 → 104.7 ms | 93.0 → 91.3 ms | 20.87 → 20.87 MB |
+| 40 MB | plain | 224.7 → 213.2 ms | 235.8 → 242.5 ms | 209.2 → 214.6 ms | 41.01 → 41.01 MB |
+| 40 MB | HTML-heavy | 194.2 → 192.0 ms | 219.0 → 209.7 ms | 198.0 → 190.1 ms | 38.90 → 38.90 MB |
+
+The update does not change speed in a consistent direction. Some medians are lower
+and some are higher, and the trials of both builds overlap. Settled RSS is the
+same. Peak RSS at 40 MB is 125.14 → 125.16 MB plain and
+125.34 → 125.34 MB HTML-heavy. These results do not support a claim that
+0.6.0 makes the server faster.
+
+Behavior is unchanged in every comparison:
+
+- All 26 captured protocol replies and findings are equal after excluding only the
+  server version text.
+- 600 small documents, 523 of them with findings, get equal completion, hover,
+  reference, outline, diagnostic and quick-fix replies. They are the small example
+  files and random mutations of them.
+- Finding counts agree in all 36 measured runs.
+
+70 server tests pass in debug and `safe` builds. 218 vendored parser tests pass in
+`safe`. All eleven protocol suites pass. Six suites also pass with the debug
+allocator. The Mac ARM64 archive passes all protocol suites after clean extraction.
+These checks ran on macOS ARM64.
+
+- [Timing and memory summary](../bench/results/parser-b134dda/summary.json)
+- [Raw trials](../bench/results/parser-b134dda/comparison.json)
+- [Protocol checks](../bench/results/parser-b134dda/checks.json)
+- [Reply comparison](../bench/results/parser-b134dda/wire-parity.json)
+- [Debug-allocator checks](../bench/results/parser-b134dda/debug-checks.json)
+- [Package checks](../bench/results/parser-b134dda/package-checks.json)
+- [Build identities and document comparison](../bench/results/parser-b134dda/implementation.json)
+
+## Parser trial: `38442d2` (2026-11-01)
 
 The performance target is the complete dot-ls server. This trial compares the
-current `01b0a8e` dependency with pushed upstream `38442d2` in isolated copies of
-the same server. The project pin and installed development binaries stay on
+then-current `01b0a8e` dependency with pushed upstream `38442d2` in isolated copies
+of the same server. The project pin and installed development binaries stayed on
 `01b0a8e`. Both dependencies have zero local patches. The new optional event-based
 graph builder is not enabled; dot-ls still uses compact feature indexes.
 

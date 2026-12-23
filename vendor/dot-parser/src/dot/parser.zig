@@ -561,8 +561,15 @@ pub fn MachineWithProcessor(comptime EventsPtr: type, comptime metered: bool, co
             // the same dispatch continuation as every other observation.
             var used: usize = if (budget != 0 and self.previewPending()) self.drive(true, 1) else 0;
             used += self.advanceCore(budget - used).work_used;
-            // Queue without reading bytes or borrowing an extra credit.
-            if (budget != 0 and self.terminal == null and !self.aborted and self.work.phase == .scan) {
+            if (budget != 0) self.notePause();
+            return self.progress(used);
+        }
+
+        /// Internal composition boundary: only actual caller pauses request a
+        /// preview, not every private one-credit parser step. No work/dispatch.
+        pub fn notePause(self: *Self) void {
+            if (comptime !preview_notifications) return;
+            if (self.terminal == null and !self.aborted and self.work.phase == .scan) {
                 if (previews.unfinished(&self.tokens, false)) |snapshot| {
                     const old = &self.control.preview;
                     if (!old.active or old.snapshot.span.start != snapshot.span.start or old.snapshot.span.len != snapshot.span.len or old.snapshot.kind != snapshot.kind) {
@@ -571,10 +578,9 @@ pub fn MachineWithProcessor(comptime EventsPtr: type, comptime metered: bool, co
                     }
                 }
             }
-            return self.progress(used);
         }
 
-        inline fn advanceCore(self: *Self, budget: usize) Progress {
+        pub inline fn advanceCore(self: *Self, budget: usize) Progress {
             // One shared driver. Speed modes need the direct no-run return;
             // Small's outlining instead favors the merged accumulator. These
             // equivalent shapes avoid budget-one regressions in both modes.
@@ -594,7 +600,18 @@ pub fn MachineWithProcessor(comptime EventsPtr: type, comptime metered: bool, co
             return self.progress(self.drive(true, budget));
         }
 
-        fn drive(self: *Self, comptime bounded: bool, budget: usize) usize {
+        /// Internal composition: scan up to the allowance, or perform one
+        /// grammar/dispatch step. Return before another event or nesting push.
+        /// Uses exactly the ordinary driver's credits and token transitions.
+        pub inline fn advanceWork(self: *Self, budget: usize) usize {
+            return @call(.always_inline, driveWork, .{ self, true, budget, true });
+        }
+
+        inline fn drive(self: *Self, comptime bounded: bool, budget: usize) usize {
+            return self.driveWork(bounded, budget, false);
+        }
+
+        fn driveWork(self: *Self, comptime bounded: bool, budget: usize, comptime one_step: bool) usize {
             // Runtime profiles select the polling class at init/reset, just as
             // they select scanner and metering. Each machine has one hot loop.
             const fixed_interval: ?u32 = if (fixed) |p| p.cancellation_interval else if (single_poll) 1 else null;
@@ -602,9 +619,14 @@ pub fn MachineWithProcessor(comptime EventsPtr: type, comptime metered: bool, co
             self.tokens.setRetainComments(self.retainComments());
             self.tokens.setNumeralCheck(self.numeralSeverity() != .off);
             var remaining = if (bounded) budget else {};
+            var first = if (one_step) true else {};
             var polling: execution.CancellationPolling(cancellable, fixed_interval) = .{};
             const interval = fixed_interval orelse self.settings.cancellation_interval;
             while (true) {
+                if (one_step) {
+                    if (!first) break;
+                    first = false;
+                }
                 // Every entry checks, including zero-budget calls. Failures and
                 // successful commits still latch before another poll.
                 if (cancellable and (fixed_interval == 1 or polling.due(interval))) {
@@ -1936,6 +1958,17 @@ pub fn MachineWithProcessor(comptime EventsPtr: type, comptime metered: bool, co
             if (recovery_enabled and reason == .invalid_syntax) self.syntax_errors += 1;
             if (recovery_enabled and (reason == .invalid_syntax or reason == .unsupported_feature) and recoverable) {
                 if (stop) |requested| return self.stopDiagnostics(requested);
+                // Private composed consumers may end one observer's lifecycle
+                // while retaining syntax for another. Notify before recovery,
+                // including failures with no active statement. Ordinary sinks
+                // have no hook or additional work here.
+                if (@hasDecl(Sink, "parser_recovery")) if (@hasDecl(Sink.parser_recovery, "rejecting")) {
+                    const active: ?event_types.Owner = if (self.control.active_statement == no_statement) null else .{
+                        .statement = @fromBackingInt(@intCast(self.control.active_statement)),
+                        .scope = self.currentScope(),
+                    };
+                    Sink.parser_recovery.rejecting(self.events, reason, active);
+                };
                 const already_skipping = self.state == .recovering;
                 if (transactional and !self.aborted and self.continuesAfterError()) {
                     self.control.rejected = true;
@@ -2047,7 +2080,7 @@ pub fn MachineWithProcessor(comptime EventsPtr: type, comptime metered: bool, co
             return true;
         }
 
-        fn sinkFailure(self: *Self, err: anyerror) *const Result {
+        pub fn sinkFailure(self: *Self, err: anyerror) *const Result {
             // The event sink failed mid-lifecycle; abort so it can release
             // staged state. `abortDocument` is infallible by contract.
             self.abortEvents(.sink_failure);

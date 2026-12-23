@@ -77,21 +77,23 @@ The following areas prevent a blanket claim that M0 is complete:
   5/20/40 MB workloads. See [PERFORMANCE.md](PERFORMANCE.md). Carry these checks
   into the supported-platform release gates; this evidence does not establish a
   guaranteed wall-clock cancellation bound or exhaustive workload coverage.
-- The parser pin is `01b0a8e`, with no local patches. Public statement/head,
-  delimiter and extent events now supply the outline information. Keep broken-file
-  hierarchy, ranges, allocation-failure and metering checks as regression gates.
+- The parser pin is dot-parser 0.6.0 (`b134dda`), with no local patches. Public
+  statement/head, delimiter and extent events supply the outline information. Keep
+  broken-file hierarchy, ranges, allocation-failure and metering checks as
+  regression gates.
 - Native and prebuilt Zed packaging is implemented for 0.0.1. The repository is
   `AshutoshMahala/dot-ls`. Its Package workflow builds all archives, runs the
   protocol tests on each of the four systems after clean extraction, and creates
   a draft release for a version tag. CI and Package pass on `main` as of
-  2026-11-02 ([Package run](https://github.com/AshutoshMahala/dot-ls/actions/runs/41412696569)). No version tag or release exists yet.
+  2026-11-02 ([Package run](https://github.com/AshutoshMahala/dot-ls/actions/runs/41412696569)). The `v0.0.1`
+  tag exists. It uses the earlier parser pin `01b0a8e`.
   See [DEVELOPMENT.md](DEVELOPMENT.md#continuous-integration).
-- Archives rebuilt with the `01b0a8e` pin pass all protocol tests after clean
+- Archives rebuilt with the `b134dda` pin pass all protocol tests after clean
   extraction on Mac ARM64
-  ([check result](../bench/results/packaging-01b0a8e/checks.json)). The isolated
+  ([check result](../bench/results/parser-b134dda/package-checks.json)). The isolated
   Zed managed-cache launch, with diagnostics, hover and quick fixes confirmed by
   the user, used parser `8615e9f`. Repeat it with the current pin before release.
-- Publishing the first release, testing the first automatic server download,
+- Publishing a release with its archives, testing the first automatic server download,
   deciding on signing and notarization, and submitting to the Zed gallery remain
   separate work. Compact grammar experiments remain outside the packaged default.
 - Fix the attribute-name completion bug before release. Zed adds `]` when the

@@ -1,7 +1,7 @@
 //! Wire types and constants. No runtime or document-state dependency.
 const std = @import("std");
 const text = @import("../text/types.zig");
-pub const server_version = @import("build_options").server_version ++ "; dot-parser 0.5.0 (01b0a8e)";
+pub const server_version = @import("build_options").server_version ++ "; dot-parser 0.6.0 (b134dda)";
 pub const Id = union(enum) {
     null,
     integer: i64,

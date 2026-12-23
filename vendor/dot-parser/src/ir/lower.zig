@@ -56,6 +56,29 @@ pub fn Builder(comptime actual: encoding.Actual, comptime rep: @import("represen
     return BuilderWith(actual, rep, partial, false);
 }
 pub fn BuilderWith(comptime actual: encoding.Actual, comptime rep: @import("representation.zig").Identity, comptime partial: bool, comptime fixed_storage: bool) type {
+    return BuilderMode(actual, rep, partial, fixed_storage, false, pools.For(rep).Context);
+}
+
+/// Header and construction cursors for event input; no syntax pools or Document.
+pub const Header = struct {
+    source: []const u8,
+    source_info: encoding.Info,
+    kind: syntax.GraphKind,
+    strict: bool,
+    name: ?t.Range,
+    // Event construction can bound further nodes from the unread source at
+    // each root statement. This is a growth ceiling, not a reservation.
+    node_capacity_bound: usize = std.math.maxInt(u32),
+    mention_base: u32 = 0,
+    connection_base: u32 = 0,
+};
+pub fn EventBuilder(comptime actual: encoding.Actual, comptime rep: @import("representation.zig").Identity, comptime partial: bool) type {
+    return BuilderMode(actual, rep, partial, false, true, void);
+}
+pub fn EventBuilderIn(comptime actual: encoding.Actual, comptime rep: @import("representation.zig").Identity, comptime partial: bool, comptime Context: type) type {
+    return BuilderMode(actual, rep, partial, true, true, Context);
+}
+fn BuilderMode(comptime actual: encoding.Actual, comptime rep: @import("representation.zig").Identity, comptime partial: bool, comptime fixed_storage: bool, comptime streamed: bool, comptime Context: type) type {
     const Node = t.NodeFor(rep.attributes);
     const Connection = t.ConnectionFor(rep.attributes);
     return struct {
@@ -65,8 +88,8 @@ pub fn BuilderWith(comptime actual: encoding.Actual, comptime rep: @import("repr
         const Frame = Records.Frame;
         const EdgeFrame = Records.EdgeFrame;
         const Pending = Records.Pending;
-        a: if (fixed_storage) *pools.For(rep).Context else std.mem.Allocator,
-        doc: *const syntax.Document,
+        a: if (fixed_storage) *Context else std.mem.Allocator,
+        doc: *const (if (streamed) Header else syntax.Document),
         interpretation: InterpretationFor(partial),
         limits: r.Limits,
         work: r.Work,
@@ -112,7 +135,7 @@ pub fn BuilderWith(comptime actual: encoding.Actual, comptime rep: @import("repr
             return &self.publication.indexes;
         }
 
-        pub fn bindFixed(self: *Self, context: *pools.For(rep).Context) void {
+        pub fn bindFixed(self: *Self, context: *Context) void {
             if (!fixed_storage) @compileError("fixed storage only");
             inline for (.{ "nodes", "scopes", "stack", "edge_stack", "pending" }) |field| @field(self, field) = context.list(field);
             if (rep.attributes) {
@@ -140,7 +163,10 @@ pub fn BuilderWith(comptime actual: encoding.Actual, comptime rep: @import("repr
                 self.attribute_data.deinit(a);
             }
             if (comptime rep.indexes.any()) indexes.release(a, self.queryIndexes());
-            @import("topology_storage.zig").release(a, self);
+            if (streamed) {
+                a.free(self.connections);
+                a.free(self.endpoint_ports);
+            } else @import("topology_storage.zig").release(a, self);
             inline for (.{ "occurrences", "bodies", "mentions", "attributes", "offsets", "positions" }) |field| {
                 if (@FieldType(Self, field) != void) a.free(@field(self, field));
             }
@@ -152,8 +178,8 @@ pub fn BuilderWith(comptime actual: encoding.Actual, comptime rep: @import("repr
         pub fn hashFor(self: *Self, id: u32) u64 {
             return self.nodes.items[id].hash;
         }
-        fn node(self: *Self, reference: syntax.NodeReference, occurrence: u32, retain_port: bool) r.Error!t.Endpoint {
-            const view = self.doc.nodeReference(reference) orelse return error.InvalidDocument;
+        pub fn node(self: *Self, reference: if (streamed) syntax.NodeReferenceView else syntax.NodeReference, occurrence: u32, retain_port: bool) r.Error!t.Endpoint {
+            const view = if (streamed) reference else self.doc.nodeReference(reference) orelse return error.InvalidDocument;
             if (comptime encoding.Reader(actual).width != 1) if (view.port) |port| {
                 // Native derived formatting is infallible after admission.
                 _ = try names.hash(actual, try self.raw(port.first), &self.work);
@@ -203,8 +229,9 @@ pub fn BuilderWith(comptime actual: encoding.Actual, comptime rep: @import("repr
                 } else try self.node_table.insert(hash, id, &self.work);
                 break :blk id;
             };
-            if (self.mention_count >= self.mentions.len) return error.InvalidDocument;
-            self.mentions[self.mention_count] = .{ .node = @fromBackingInt(id), .source = view.identifier, .occurrence = @fromBackingInt(occurrence) };
+            const mention_index = if (streamed) self.mention_count - self.doc.mention_base else self.mention_count;
+            if (mention_index >= self.mentions.len) return error.InvalidDocument;
+            self.mentions[mention_index] = .{ .node = @fromBackingInt(id), .source = view.identifier, .occurrence = @fromBackingInt(occurrence) };
             self.mention_count += 1;
             return .{ .members = @fromBackingInt(t.node_bit | id), .port = if (retain_port) try self.storePort(view.port) else .none };
         }
@@ -244,6 +271,7 @@ pub fn BuilderWith(comptime actual: encoding.Actual, comptime rep: @import("repr
         /// Each remaining mention can introduce at most one new node. This
         /// bounds growth without assuming that all mentions have distinct names.
         pub fn nodeCapacityBound(self: *const Self) r.Error!usize {
+            if (streamed) return @min(self.limits.max_nodes, self.doc.node_capacity_bound);
             if (self.mention_count >= self.mentions.len) return error.InvalidDocument;
             return @min(self.limits.max_nodes, self.nodes.items.len + (self.mentions.len - self.mention_count));
         }
@@ -423,10 +451,11 @@ pub fn BuilderWith(comptime actual: encoding.Actual, comptime rep: @import("repr
         // The driver snapshots with_attributes once for storage and binding,
         // avoiding an alias-sensitive reload after writing the defaults pool.
         pub fn storeConnection(self: *Self, operator: @FieldType(syntax.EdgeView, "operator"), operator_range: @FieldType(syntax.EdgeView, "operator_range"), occurrence: u32, left: Pending, right: Pending, attributes: syntax.AttributeRange, with_attributes: bool) r.Error!t.ConnectionId {
-            if (self.connection_count >= self.connections.len) return error.InvalidDocument;
+            const connection_index = if (streamed) self.connection_count - self.doc.connection_base else self.connection_count;
+            if (connection_index >= self.connections.len) return error.InvalidDocument;
             const effective = self.interpretation.operator(operator);
             if (self.doc.strict and ((self.interpretation.kind == .digraph and effective != .directed) or (self.interpretation.kind == .undigraph and effective != .undirected))) return error.UnsupportedSemantics;
-            self.connections[self.connection_count] = .{
+            self.connections[connection_index] = .{
                 .left = try self.resolved(left),
                 .right = try self.resolved(right),
                 .written_operator = operator,
@@ -435,18 +464,18 @@ pub fn BuilderWith(comptime actual: encoding.Actual, comptime rep: @import("repr
                 .occurrence = @fromBackingInt(occurrence),
                 .attributes = if (rep.attributes) attributes else {},
             };
-            if (partial) self.publicationState().coverage_data.observeConnection(self.connection_count, self.connections[self.connection_count]);
+            if (partial) self.publicationState().coverage_data.observeConnection(self.connection_count, self.connections[connection_index]);
             if (rep.attributes and with_attributes) {
                 const scope = @backingInt(self.occurrences[occurrence].scope);
                 self.attribute_data.connection_defaults[self.connection_count] = self.attribute_data.scopes[scope].edge;
             }
             return @fromBackingInt(self.connection_count);
         }
-        fn declaration(self: *Self, target: @FieldType(t.Declaration, "target"), occurrence: u32, range: syntax.AttributeRange) r.Error!void {
+        pub fn declaration(self: *Self, target: @FieldType(t.Declaration, "target"), occurrence: u32, range: syntax.AttributeRange) r.Error!void {
             if (!rep.attributes) return;
             const id = try r.index(self.declarations.items.len);
             const record: t.Declaration = .{ .target = target, .occurrence = @fromBackingInt(occurrence), .attributes = range };
-            if (fixed_storage) {
+            if (fixed_storage or streamed) {
                 try mem.append(self.a, &self.declarations, record, "declarations");
             } else {
                 if (self.declarations.items.len >= self.declarations.capacity) return error.InvalidDocument;

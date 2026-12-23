@@ -1,13 +1,16 @@
 # Vendored dependency
 
-`dot-parser/` starts from commit
-`01b0a8e1b1a69bcf4535091e1c8870e5063eb7f4` (version 0.5.0 with unreleased APIs).
-It has no package dependencies. Both original licenses are included.
+`dot-parser/` is release 0.6.0 of dot-parser: tag `v0.6.0`, commit
+`b134ddaac2a50c142727e63908cee247d6c731b5`. Its public Zig API is stable from this
+version. It has no package dependencies. Both original licenses are included.
 The server builds from this copy. No sibling checkout or network access is needed.
 
 The dependency has no local patches. Its bytes match the pinned commit exactly.
-The sibling parser is unchanged. The CLI and LSP identify this copy as
-`0.5.0 (01b0a8e)`.
+The CLI and LSP identify this copy as `0.6.0 (b134dda)`.
+
+The copy contains only `LICENSE-APACHE`, `LICENSE-MIT`, `build.zig`,
+`build.zig.zon` and `src/`. Upstream documents, examples and benchmarks are not
+copied.
 
 ## Trusted identifier operations
 
@@ -46,7 +49,7 @@ and raw unfinished-token previews. dot-ls selects heads/delimiters for outlines.
 Token previews, extra identifier/name observations and result coverage remain
 disabled; the current features do not need them.
 
-The new optional `dot.ir` graph layer is included as upstream source but is not
+The optional `dot.ir` graph layer is included as upstream source but is not
 enabled by dot-ls. No graph records, full AST or source snapshot are retained for
 it. The existing compact indexes and source-release boundaries stay unchanged.
 

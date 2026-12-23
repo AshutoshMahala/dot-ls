@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-22",
+  "old_pin": "01b0a8e1b1a69bcf4535091e1c8870e5063eb7f4",
+  "new_pin": "b134ddaac2a50c142727e63908cee247d6c731b5",
+  "new_tag": "v0.6.0",
+  "vendored_files": 160,
+  "patches": [],
+  "dot_ls_changes": [
+    "src/protocol/lsp.zig: version text only"
+  ],
+  "zig": "0.17.0",
+  "optimize": "safe",
+  "allocator": "page",
+  "json_storage": "buffer",
+  "work_credits": 4096,
+  "ir_enabled": false,
+  "unit_tests": {
+    "server_debug": 70,
+    "server_safe": 70,
+    "vendored_parser_safe": 218,
+    "passed": true
+  },
+  "document_comparison": {
+    "documents": 600,
+    "with_findings": 523,
+    "different": 0,
+    "method": "Small example files and random mutations of them. Compares completion, hover, references, outline, diagnostics and quick fixes."
+  },
+  "binaries": {
+    "before": {
+      "sha256": "bc730ab441c91fdd307cef6c38ad88510cd8ee7598df410e65dc99c46d2461e4",
+      "bytes": 985176
+    },
+    "after": {
+      "sha256": "daf7aa61155a1e21394b6022d3b7526555b96e2d4aba3a3dda2e6f08dafe103f",
+      "bytes": 985656
+    }
+  },
+  "host": "macOS ARM64 only; Linux runs in CI"
+}

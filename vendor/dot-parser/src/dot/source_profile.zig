@@ -96,7 +96,10 @@ fn Composition(comptime api: type, comptime config: policy.Config, comptime caps
         pub const PrefixDiagnosticBag = Base.PrefixDiagnosticBag;
         pub const CheckResult = Base.CheckResult;
         pub const MarkupResult = Base.MarkupResult;
+        pub const PortProvider = Base.PortProvider;
         pub const MarkupReport = Base.MarkupReport;
+        pub const Interpretation = Base.Interpretation;
+        pub const interpretation = Base.interpretation;
         pub const console = Base.console;
         pub const CheckOptions = dispatch.Options(Base.CheckOptions);
         pub const MarkupOptions = Base.MarkupOptions;
